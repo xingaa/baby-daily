@@ -1,9 +1,12 @@
-import { computed, reactive, ref, watch } from 'vue'
+﻿import { computed, reactive, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { createSeedState } from '@/mock-data/seed'
 import type {
+  BabyCareSnapshot,
   BabyProfile,
   CareEvent,
+  CloudSyncResultMeta,
+  CloudSyncSettings,
   DailyAggregate,
   EventType,
   LogGroup,
@@ -14,6 +17,7 @@ import type {
 import { formatDayGroupLabel, getDateKey, getRecentDateKeys, isSameDay } from '@/utils/date'
 
 const STORAGE_KEY = 'baby-daily-pwa-state'
+const CURRENT_SNAPSHOT_VERSION = 1
 
 function sortEventsDescending(events: CareEvent[]) {
   return [...events].sort((left, right) => {
@@ -21,11 +25,24 @@ function sortEventsDescending(events: CareEvent[]) {
   })
 }
 
+function createDefaultCloudSyncSettings(): CloudSyncSettings {
+  return {
+    syncId: '',
+    syncSecret: '',
+    deviceLabel: '',
+    lastUploadedAt: null,
+    lastDownloadedAt: null,
+    lastRemoteUpdatedAt: null,
+    lastRemoteDeviceLabel: ''
+  }
+}
+
 export const useBabyCareStore = defineStore('babyCare', () => {
   const seed = createSeedState()
   const profile = ref<BabyProfile>(seed.profile)
   const reminders = ref<ReminderSettings>(seed.reminders)
   const events = ref<CareEvent[]>([])
+  const cloudSync = ref<CloudSyncSettings>(createDefaultCloudSyncSettings())
   const ready = ref(false)
 
   const recordPopup = reactive({
@@ -45,12 +62,17 @@ export const useBabyCareStore = defineStore('babyCare', () => {
     if (raw) {
       try {
         const parsed = JSON.parse(raw) as StoredBabyCareState
-        profile.value = parsed.profile
-        reminders.value = parsed.reminders
-        events.value = sortEventsDescending(parsed.events)
+        profile.value = parsed.profile ?? seed.profile
+        reminders.value = parsed.reminders ?? seed.reminders
+        events.value = sortEventsDescending(parsed.events ?? seed.events)
+        cloudSync.value = {
+          ...createDefaultCloudSyncSettings(),
+          ...parsed.cloudSync
+        }
       } catch (error) {
         console.warn('恢复宝宝记录失败，已使用演示数据', error)
         resetDemoData()
+        cloudSync.value = createDefaultCloudSyncSettings()
       }
     } else {
       resetDemoData()
@@ -68,14 +90,17 @@ export const useBabyCareStore = defineStore('babyCare', () => {
     }
 
     const payload: StoredBabyCareState = {
+      schemaVersion: CURRENT_SNAPSHOT_VERSION,
+      snapshotAt: new Date().toISOString(),
       profile: profile.value,
       reminders: reminders.value,
-      events: events.value
+      events: events.value,
+      cloudSync: cloudSync.value
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
   }
 
-  watch([profile, reminders, events], persist, { deep: true })
+  watch([profile, reminders, events, cloudSync], persist, { deep: true })
 
   const sortedEvents = computed(() => sortEventsDescending(events.value))
   const todayEvents = computed(() => sortedEvents.value.filter((item) => isSameDay(item.timestamp)))
@@ -199,6 +224,56 @@ export const useBabyCareStore = defineStore('babyCare', () => {
   }
 
   /**
+   * 生成可上传到云端的完整快照，保持“本地优先、手动同步”结构。
+   */
+  function createSnapshot(): BabyCareSnapshot {
+    return {
+      schemaVersion: CURRENT_SNAPSHOT_VERSION,
+      snapshotAt: new Date().toISOString(),
+      profile: profile.value,
+      reminders: reminders.value,
+      events: sortEventsDescending(events.value)
+    }
+  }
+
+  /**
+   * 用外部快照覆盖当前本地数据，适用于用户主动执行的云端拉取。
+   */
+  function applySnapshot(snapshot: BabyCareSnapshot) {
+    profile.value = snapshot.profile
+    reminders.value = snapshot.reminders
+    events.value = sortEventsDescending(snapshot.events)
+  }
+
+  function updateCloudSync(payload: Partial<CloudSyncSettings>) {
+    cloudSync.value = {
+      ...cloudSync.value,
+      ...payload,
+      syncId: payload.syncId?.trim() ?? cloudSync.value.syncId,
+      syncSecret: payload.syncSecret?.trim() ?? cloudSync.value.syncSecret,
+      deviceLabel: payload.deviceLabel?.trim() ?? cloudSync.value.deviceLabel
+    }
+  }
+
+  function markCloudUpload(meta: CloudSyncResultMeta) {
+    cloudSync.value = {
+      ...cloudSync.value,
+      lastUploadedAt: new Date().toISOString(),
+      lastRemoteUpdatedAt: meta.updatedAt,
+      lastRemoteDeviceLabel: meta.deviceLabel
+    }
+  }
+
+  function markCloudDownload(meta: CloudSyncResultMeta) {
+    cloudSync.value = {
+      ...cloudSync.value,
+      lastDownloadedAt: new Date().toISOString(),
+      lastRemoteUpdatedAt: meta.updatedAt,
+      lastRemoteDeviceLabel: meta.deviceLabel
+    }
+  }
+
+  /**
    * 生成近 N 天的折线图数据，用于首页和趋势页共用。
    */
   function getMetricSeries(metric: TrendMetric, days = 10) {
@@ -215,6 +290,7 @@ export const useBabyCareStore = defineStore('babyCare', () => {
     profile,
     reminders,
     events,
+    cloudSync,
     recordPopup,
     sortedEvents,
     todayEvents,
@@ -232,8 +308,13 @@ export const useBabyCareStore = defineStore('babyCare', () => {
     removeRecord,
     updateProfile,
     updateReminders,
+    updateCloudSync,
     resetDemoData,
     clearAllRecords,
-    getMetricSeries
+    getMetricSeries,
+    createSnapshot,
+    applySnapshot,
+    markCloudUpload,
+    markCloudDownload
   }
 })

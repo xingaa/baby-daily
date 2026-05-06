@@ -1,0 +1,19 @@
+﻿{
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/logs",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/trends",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/profile",
+      "destination": "/index.html"
+    }
+  ]
+}

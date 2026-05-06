@@ -1,8 +1,8 @@
-import type {
+﻿import type {
+  BabyCareSnapshot,
   BabyProfile,
   CareEvent,
-  ReminderSettings,
-  StoredBabyCareState
+  ReminderSettings
 } from '@/types/baby-care'
 
 function createDate(daysAgo: number, hour: number, minute: number) {
@@ -121,8 +121,10 @@ function generateSeedEvents() {
   })
 }
 
-export function createSeedState(): StoredBabyCareState {
+export function createSeedState(): BabyCareSnapshot {
   return {
+    schemaVersion: 1,
+    snapshotAt: new Date().toISOString(),
     profile,
     reminders,
     events: generateSeedEvents()

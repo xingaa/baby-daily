@@ -1,10 +1,18 @@
-const zhDateFormatter = new Intl.DateTimeFormat('zh-CN', {
+﻿const zhDateFormatter = new Intl.DateTimeFormat('zh-CN', {
   month: 'numeric',
   day: 'numeric',
   weekday: 'short'
 })
 
 const zhTimeFormatter = new Intl.DateTimeFormat('zh-CN', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false
+})
+
+const zhDateTimeFormatter = new Intl.DateTimeFormat('zh-CN', {
+  month: 'numeric',
+  day: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
   hour12: false
@@ -27,6 +35,15 @@ export function formatDateLabel(dateLike: string | Date) {
 export function formatTimeLabel(dateLike: string | Date) {
   const date = typeof dateLike === 'string' ? new Date(dateLike) : dateLike
   return zhTimeFormatter.format(date)
+}
+
+export function formatDateTimeLabel(dateLike?: string | Date | null) {
+  if (!dateLike) {
+    return '尚未同步'
+  }
+
+  const date = typeof dateLike === 'string' ? new Date(dateLike) : dateLike
+  return zhDateTimeFormatter.format(date)
 }
 
 export function formatDateTimeInput(dateLike: string | Date) {

@@ -1,4 +1,4 @@
-export type EventType = 'feeding' | 'solid' | 'poop' | 'outdoor' | 'bath'
+﻿export type EventType = 'feeding' | 'solid' | 'poop' | 'outdoor' | 'bath'
 
 export type TrendMetric = 'milk' | 'solid' | 'poop' | 'outdoor'
 
@@ -22,6 +22,16 @@ export interface ReminderSettings {
   feedIntervalMinutes: number
   summaryTime: string
   newFoodObservationEnabled: boolean
+}
+
+export interface CloudSyncSettings {
+  syncId: string
+  syncSecret: string
+  deviceLabel: string
+  lastUploadedAt: string | null
+  lastDownloadedAt: string | null
+  lastRemoteUpdatedAt: string | null
+  lastRemoteDeviceLabel: string
 }
 
 export interface CareEvent {
@@ -55,8 +65,31 @@ export interface LogGroup {
   items: CareEvent[]
 }
 
-export interface StoredBabyCareState {
+export interface BabyCareSnapshot {
+  schemaVersion: number
+  snapshotAt: string
   profile: BabyProfile
   reminders: ReminderSettings
   events: CareEvent[]
+}
+
+export interface StoredBabyCareState extends BabyCareSnapshot {
+  cloudSync: CloudSyncSettings
+}
+
+export interface CloudSyncCredentials {
+  syncId: string
+  syncSecret: string
+  deviceLabel?: string
+}
+
+export interface CloudSyncResultMeta {
+  updatedAt: string
+  snapshotAt: string
+  eventCount: number
+  deviceLabel: string
+}
+
+export interface CloudSyncPullResult extends CloudSyncResultMeta {
+  snapshot: BabyCareSnapshot
 }
